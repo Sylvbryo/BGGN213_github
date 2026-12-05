@@ -1,0 +1,167 @@
+---
+title: "class09"
+author: "Sylvia Chen"
+format: html
+---
+
+## Background
+
+The [PDF database](https://www.rcsb.org/) is the main repository of biomolecular data:
+
+We can "scrape" the PDB statistics data from https://www.rcsb.org/statistics/summary with the **datapasta** package (used as add-ins).
+
+
+```{r, echo=FALSE}
+# echo = F: It will run the code, but not show our code chunk when we render it.
+# Write pdf <-
+# Copy your data table into clipboard
+# Click Addins and choose "paste as data.frame", and it automatically shows the code blow 
+# You might wanna check and tidy the copied thing.
+pdb <- data.frame(
+  stringsAsFactors = FALSE,
+       check.names = FALSE,
+           Molecular.Type = c("Protein (only)",
+                              "Protein/Oligosaccharide","Protein/NA",
+                              "Nucleic acid (only)","Other","Oligosaccharide (only)",
+                              "Total"),
+         Xray = c(184948, 10729, 9345, 3222, 178, 11, 208433),
+                EM = c(25926, 4048, 7539, 347, 27, 1, 37888),
+               NMR = c(12907, 34, 288, 1599, 35, 6, 14869),
+       Integrative = c(365L, 8L, 27L, 3L, 4L, 0L, 407L),
+  Multiple.methods = c(232L, 11L, 8L, 15L, 0L, 1L, 267L),
+           Neutron = c(86L, 1L, 0L, 3L, 0L, 0L, 90L),
+             Other = c(32L, 0L, 0L, 1L, 0L, 4L, 37L),
+             Total = c(224496, 14831, 17207, 5190, 244, 23, 261991)
+       )
+```
+
+```{r}
+pdb
+```
+
+
+> Q1. What percentage of structures in the PDB are solved by X-Ray and Electron Microscopy.
+
+```{r}
+total.ind <- pdb$Molecular.Type == "Total"
+
+n.xray <- pdb$Xray[total.ind]
+n.em <- pdb$EM[total.ind]
+n.total <- pdb$Total[total.ind]
+
+round(n.xray/n.total*100,2)
+round(n.em/n.total*100,2)
+```
+
+> Q2. What percentage of structures in the PDB are protein?
+
+```{r}
+n.protein <- pdb$Total[pdb$Molecular.Type == "Protein (only)"]
+round(n.protein/n.total*100, 2)
+```
+
+> Q3. What percent of known protein sequences have a known protein structures?
+
+This table: 224496\
+UniProt: 149430635
+
+```{r}
+round(n.protein/149430635 * 100, 2)
+```
+
+## Mol-star Viewer
+
+> Q4. Water molecules normally have 3 atoms. Why do we see just one atom per water molecule in this structure?
+
+> Answer: Molstar displays only one atom per water molecule because the PDB structure contains only the oxygen atoms; the hydrogen atoms were not resolved experimentally.?
+
+An image from Mol-star of HIV-protease (or HIV-PR)
+
+![HIV-PR is a homo-dimer with two chains](1HSG.png)
+
+> Q5. There is a critical “conserved” water molecule in the binding site. Can you identify this water molecule? What residue number does this water molecule have?
+
+> Answer: HOH 308 (chain B)
+
+> Q6. Generate and save a figure clearly showing the two distinct chains of HIV-protease along with the ligand. You might also consider showing the catalytic residues ASP 25 in each chain and the critical water (we recommend “Ball & Stick” for these side-chains). Add this figure to your Quarto document.
+
+![The catalytic ASP25 residues and all important active site water in relation to the inhibitor](1HSG-asp.png)
+
+![Surface display showing active site cavity](1HSG-surf.png)
+![1](1HSG (4).png)
+
+## Reading structural data in R
+
+We can use the **bio3d package** to work with structural data in R:
+
+```{r}
+library(bio3d)
+
+hiv <- read.pdb("1hsg")
+hiv
+```
+> Q7. How many amino acid residues are there in this pdb object?
+
+> Answer: Protein Atoms number - 1514; residues/Calpha atoms - 198
+
+> Q8. Name one of the two non-protein residues?
+
+> Answer: MK1
+
+> Q9. How many protein chains are in this structure?
+
+> Answer: 2
+
+```{r}
+head(hiv$atom)
+```
+
+```{r}
+pdbseq(hiv)
+```
+
+```{r}
+library(bio3dview)
+
+ view.pdb(hiv)
+```
+
+```{r}
+asp <- atom.select(hiv, resno=25)
+ view.pdb(hiv,
+          highlight = asp,
+          highlight.style = "spacefill",
+          backgroundColor="pink")
+```
+
+## Predict protein dynamics
+
+Let's predict the internal dynamics and flexibility of ADK:
+
+```{r}
+adk <- read.pdb("6s36")
+adk
+```
+```{r}
+# Perform flexiblity prediction
+m <- nma(adk)
+```
+
+```{r}
+plot(m)
+```
+
+```{r}
+view.nma(m)
+```
+
+Or we can do this in Molstar.
+
+```{r}
+# This makes a file in my project directory
+mktrj(m, file="adk_dynamics.pdb")
+```
+
+
+
+

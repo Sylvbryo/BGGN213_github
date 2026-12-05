@@ -1,0 +1,237 @@
+---
+title: "class12: RNAseq"
+author: "Sylvia Chen"
+format: html
+toc: TRUE
+---
+
+## Background
+
+The data for this hands-on session comes from a published RNA-seq experiment where airway smooth muscle cells were treated with dexamethasone, a synthetic glucocorticoid steroid with anti-inflammatory effects.
+
+## Data Import
+
+```{r}
+counts <- read.csv("airway_scaledcounts.csv", row.names=1)
+metadata <- read.csv("airway_metadata.csv")
+```
+
+```{r}
+head(counts)
+```
+
+```{r}
+head(metadata)
+```
+
+
+> Q1. How many genes are in this dataset?
+
+```{r}
+nrow(counts)
+```
+
+
+> Q2. How many total samples (experiments) and of those how many "controls"?
+
+```{r}
+nrow(metadata)
+```
+
+```{r}
+table(metadata$dex)
+# Another way
+sum(metadata$dex == "control")
+```
+
+## Analysis
+
+Let's extract out just the "control" samples and then a separate data.frame with the "treated" samples.
+
+In "counts", rows are genes, columns are samples.
+
+```{r}
+# Control Table
+control.ins = metadata$dex == "control"
+control.counts = counts[,control.ins]
+# Treated Table
+treated.ins = metadata$dex == "treated"
+treated.counts = counts[,treated.ins]
+```
+
+
+```{r}
+head(control.counts)
+```
+
+```{r}
+head(treated.counts)
+```
+
+```{r}
+control.means <- rowMeans(control.counts)
+treated.means <- rowMeans(treated.counts)
+meancounts <- data.frame(control.means, treated.means)
+head(meancounts,10)
+```
+
+```{r}
+plot(meancounts)
+```
+
+```{r}
+library(ggplot2)
+ggplot(meancounts) + aes(control.means,treated.means) + geom_point(alpha=0.2)
+```
+
+```{r}
+plot(meancounts,log ="xy")
+```
+
+```{r}
+library(ggplot2)
+ggplot(meancounts) + aes(control.means,treated.means) + geom_point(alpha=0.2) + scale_x_log10() + scale_y_log10()
+```
+
+We often use the concept of "fold-change" this is just the log fraction of treated/control. It's the ratio of the average expression value in one condition A relative to another condition A (fold change = expression in condition B/expression in condition A).
+
+- Fold change > 1 means the gene is upregulated, higher expression in condition B.
+- Fold change < 1 means the gene is downregulated, lower expression in condition B (a fold change of 0.5 is often described as a 2-fold decrease).
+- F fold change of 1 means there is no change in expression between the two groups.
+
+```{r}
+meancounts$log2fc <- log2(meancounts$treated.means/meancounts$control.means)
+
+head(meancounts)
+```
+
+The odd NaN and -Inf values in here are all due to the zero count genes that we need to remove before doing any real analysis - as we can't say anything about them anyway (we have no data for them!) Let's remove the genes with counts less than 10.
+
+```{r}
+to.keep <- rowSums(meancounts[,1:2]) > 10
+mycounts <- meancounts[to.keep,]
+head(mycounts)
+```
+
+> Q. How many genes do we have left after this filter?
+
+```{r}
+nrow(mycounts)
+```
+
+
+> Q. How many genes are "up regulated" with a log2fc >= +2?
+
+```{r}
+sum(mycounts$log2fc>=2)
+```
+
+## DESeq analysis
+
+Ok let's do this properly and put some stats behind these numbers...
+
+```{r, message=FALSE}
+library(DESeq2)
+```
+
+For DESeq, we need to supply three things in a very specific data structure:
+
+- countData (our counts, the table of genes in the rows and cols as samples)
+- colData (metadata)
+- design (what you want to compare, the setup of our experiments)
+
+```{r}
+## dds = DEseq dataset
+dds <- DESeqDataSetFromMatrix(countData = counts,
+                              colData = metadata,
+                              design = ~dex)
+```
+
+```{r}
+dds <- DESeq(dds)
+```
+
+```{r}
+res <- results(dds)
+head(res)
+```
+Adjusted P-value is to account for multiple comparisons...When you run a single hypothesis test at a significance level of α = 0.05, you accept a 5% chance of a false positive (Type I error). However, if you run 100 tests on the same dataset, the probability that at least one of them will produce a "significant" result purely by chance jumps dramatically.
+
+This is scale by the number of tests.
+
+
+## Save our results
+
+```{r}
+write.csv(res, file="my_results.csv")
+```
+
+## Summary results figure
+
+A common summary figure combines log2 fold changes with adjusted P-values and is called a Volcano plot:
+
+```{r}
+ggplot(res) + aes(log2FoldChange,-log(padj)) + geom_point(alpha=0.2) +
+  geom_vline(xintercept = c(+2,-2),col="red",linetype="dashed") + 
+  geom_hline(yintercept = -log(0.05),col="blue",linetype="dashed")
+```
+
+Let's add some color.
+
+```{r}
+my_cols <- rep("gray",nrow(res))
+my_cols[res$log2FoldChange >= 2] <- "pink"
+my_cols[res$log2FoldChange <= -2] <- "lightblue"
+my_cols[res$padj > 0.05] <- "gray"
+```
+
+
+```{r}
+ggplot(res) + 
+  aes(log2FoldChange,-log(padj)) +
+  geom_point(col = my_cols) +
+  geom_vline(xintercept = c(+2,-2),col="darkgrey",linetype="dashed") + 
+  geom_hline(yintercept = -log(0.05),col="darkgrey",linetype="dashed") +
+  theme_classic()
+```
+
+## Adding annotation data
+Use `BiocManager::install("")" to install "AnnotationDbi" and "org.Hs.eg.db".
+
+```{r}
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+```
+
+```{r}
+columns(org.Hs.eg.db)
+```
+```{r}
+res$symbol <- mapIds(org.Hs.eg.db,
+                     keys=rownames(res), # current IDs
+                     keytype= "ENSEMBL", # current ID format
+                     column = "SYMBOL") # the new format I want to map to
+
+res$genename <- mapIds(org.Hs.eg.db,
+                       keys=rownames(res),
+                       keytype="ENSEMBL",
+                       column="GENENAME")
+
+res$genename <- mapIds(org.Hs.eg.db,
+                       keys=rownames(res),
+                       keytype="ENSEMBL",
+                       column="ENTREZID")
+```
+
+```{r}
+head(res)
+```
+
+```{r}
+write.csv(res, file="my_results_annotated.csv")
+```
+
+
+
+
+

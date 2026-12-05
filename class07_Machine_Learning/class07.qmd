@@ -1,0 +1,244 @@
+---
+title: "Class07"
+author: "Sylvia Chen"
+format: html
+---
+
+## Background
+
+Today we will explore some unsupervised machine learning methods that are very popular in bioinformatics, including clustering and dimensionality reduction methods.
+
+## K-means clusteirng
+
+The main function in "base R" for K-means is called `kmeans()`.
+
+Before going too deep, let's make up some data to cluster where we know what the answer should be. For this we can use the `rnormm()` function.
+
+```{r}
+rnorm(10)
+```
+
+```{r}
+hist(rnorm(10000))
+```
+
+> Q. Return 30 numbers centered at +3 and another 30 centered at -3.
+
+```{r}
+x <- c(rnorm(30, mean=3), rnorm(30, mean=-3))
+x
+```
+
+```{r}
+# rev function reverse any vector you input
+rev(letters)
+```
+
+
+```{r}
+# cbind: take a sequence of vector, combine them my columns (cbind) or rows (rbind)
+z <- cbind(x=x, y=rev(x))
+z
+```
+
+```{r}
+plot(z)
+```
+
+```{r}
+k <- kmeans(z, centers=2)
+k
+```
+
+> Q. How do you get at the main clustering result (i.e. the "clustering vecotr" a.k.a "membership vector" or "cluster")?
+
+```{r}
+# Access the component in the list using the $.
+k$size
+k$cluster
+k$centers
+```
+
+> Q. Make a result figure showing our data colored by cluster membership and bonus points add the cluster centers in a different color.
+
+```{r}
+# This will be recylcing! You're recycling the colors..
+plot(z, col=c(1,2)) # 1 is black, 2 is red
+```
+
+```{r}
+# Need to run these two together
+plot(z, col=k$cluster)
+points(k$centers, col="blue",pch=19, cex=2)
+```
+
+> Q. Run K-means again and cluster into 4 groups and show the results figure as above.
+
+```{r}
+z <- cbind(x=x, y=rev(x))
+k2 <- kmeans(z, centers=4)
+plot(z, col=c("cyan","pink","black","purple")[k2$cluster],pch=1,cex=1.3) # assign colors to clusters
+points(k2$centers, col="blue",pch=17, cex=1.6)
+```
+
+> Q. Run k means with different values of `centers` between 1 and 10 and 
+
+```{r}
+# place holder, later when we run the loop we will apprehend the results here
+ans <- NULL
+# Using a for loop!
+for (i in 1:10){
+  k3 <- kmeans(z, centers= i)
+  ans <- c(ans,k3$tot.withinss) # tot.withinss measures how close the data points are to their assigned cluster centers in K-means clustering
+  cat(i,"\n") # new line character
+  #print(ans)
+}
+ans
+```
+
+```{r}
+plot(ans, typ="o") # scree plot. Scree point: where you get the max benefit from minimal PC.
+```
+
+## Hierarchical Clustering
+
+The main functino for Hierarchical Clusterin in base R is called `hclust()`. In put `d` is a dissimilarity structure as produced by `dist`.
+
+This function does not take our "raw" data directly for clustering, rather you must provide it with a "distance matrix"/"dissimilarity matrix" computed from your data.
+
+
+```{r}
+d <- dist(z)
+hc <- hclust(d)
+hc
+```
+
+
+There is a specific plot method for hclust.
+
+```{r}
+plot(hc)
+abline(h=8,col="blue")
+```
+
+We can "cut" our tree (dendrogram) at a given height to yield groupings (i.e. clusters). In R we do this with the `cutree()` function.
+
+```{r}
+cutree(hc, h=8) # our memberhsip/cluster vector!
+```
+
+We can also run `cutree` with `k=2` instead of a given `h=8` height value.
+
+```{r}
+groups <- cutree(hc,k=2)
+groups
+```
+
+> Q. Make a results figure of our data `z` colored by our Hierarchical Clustering results:
+
+
+```{r}
+groups <- cutree(hc, k = 2)
+plot(z, col = c("cyan", "pink")[groups], pch = 19)
+```
+
+
+## Principal Component Analysis (PCA)
+
+Here we play with some silly data on the unhealthy eating habits of folks from the UK.
+
+### Data import
+
+```{r}
+url <- "https://tinyurl.com/UK-foods"
+x <- read.csv(url)
+dim(x)
+```
+
+```{r}
+# set the column to be the row name
+rownames(x) <- x[,1]
+# remove the first row
+x <- x[,-1]
+x
+```
+
+
+The problem above is that you're overwriting your data using `x <- [,-1]`. Instead of changing them later, it's better to modified this when inputting the data:
+
+```{r}
+url <- "https://tinyurl.com/UK-foods"
+x <- read.csv(url,row.names=1) # set our first col to be our row name
+x
+```
+
+Not very useful...
+```{r}
+# Using base R
+barplot(as.matrix(x), beside=T, col=rainbow(nrow(x)))
+barplot(as.matrix(x), beside=F, col=rainbow(nrow(x)))
+axis(4, at=c(100,1000))
+```
+
+A plot that is somewhat useful is a pairs plot (it's possible here because because we have only 4 counties). This plot tells you something, but still hard to read.
+
+```{r}
+pairs(x, col=rainbow(nrow(x)), pch=16)
+```
+
+
+Install "pretty heatmap": `install.packages("pheatmap")`.
+
+```{r}
+library(pheatmap)
+pheatmap(x)
+```
+
+## PCA to the rescue
+
+The main function in "base R" for PCA is called `prcomp()`.
+
+For this function, we will want to take the transpose of our data so we analyze the foods.
+```{r}
+# transpose, rotate it. We want our observations to be on the rows, and variables on the col, for the prcomp() function!
+t(x) 
+pca <- prcomp(t(x))
+```
+
+We can see how well our PCs are doing:
+```{r}
+summary(pca)
+```
+```{r}
+library(ggplot2)
+```
+
+Let's make our main PC plot results figure.
+
+```{r}
+# This is how these values lie on these PCs.
+pca$x 
+```
+```{r}
+ggplot(pca$x, aes(PC1, PC2)) + geom_point(col=c("orange","red","blue","darkgreen"))
+# These two syntax give you the same plots
+ggplot(pca$x)+
+  aes(PC1,PC2)+
+  geom_point(col=c("orange","red","blue","darkgreen"))
+```
+
+Finally, let's plot the variable "loadings" i.e. how the orginal variables (in this case 17 kidns of food) contribute to the PC1.
+
+```{r}
+# This tells you how much each original variable contribute to each new PC axis. High value means they contributes a lot. The ones close to 0 don't contribute much.
+pca$rotation 
+```
+```{r}
+ggplot(pca$rotation) + 
+  aes(PC1, row.names(pca$rotation))+
+  geom_col()
+```
+
+
+
+

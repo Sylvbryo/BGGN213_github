@@ -1,0 +1,552 @@
+---
+title: "class10"
+author: "Sylvia Chen"
+format: html
+toc: true
+---
+
+## 1. Background
+
+Today is nearlly Halloween, so let's get in the mood and analyze some Hallloween candy data from the website 538.
+
+## 2. Data Import
+
+538 make their "match-up" data available as a CSV file that we can read it in to R. Here I'm directly using the url as the input.
+
+```{r}
+url <- "https://raw.githubusercontent.com/fivethirtyeight/data/master/candy-power-ranking/candy-data.csv"
+candy = read.csv(url, row.names=1)
+head(candy)
+```
+
+> Q1. How many different candy types are in this dataset?
+
+85 candy types
+
+```{r}
+dim(candy)
+```
+
+> Q2. How many fruity candy types are in the dataset?
+
+There are 38 fruity candy types.
+
+```{r}
+sum(candy$fruity)
+```
+
+We can look at `winpercent` variable. This value is the percentage of people who prefer this candy over another randomly chosen candy from the dataset (what 538 term a match-up). Higher values indicate a more popular candy. 
+
+Let's look at Twix.
+
+One way is to use the dollar sign:
+```{r}
+candy["Twix", ]$winpercent
+```
+
+The other way is to use `dplyr` package:
+```{r}
+library(dplyr)
+candy %>%
+  filter(row.names(candy)=="Twix") %>%
+  select(winpercent)
+```
+
+> Q3. What is your favorite candy (other than Twix) in the dataset and what is it’s winpercent value?
+
+I don't have a favorite candy, but I'm gonna do the second one in the file haha which is `3 Musketeers`. It's winpercent is 67.60294.
+
+```{r}
+candy["3 Musketeers",]$winpercent
+```
+
+> Q4. What is the winpercent value for “Kit Kat”?
+
+Winpercent value for Kit Kat is 76.7686.
+
+```{r}
+candy["Kit Kat",]$winpercent
+```
+
+> Q5. What is the winpercent value for “Tootsie Roll Snack Bars”?
+
+Winpercent value for Kit Kat is 49.6535.
+
+```{r}
+candy["Tootsie Roll Snack Bars",]$winpercent
+```
+
+Now try the **the skimr::skim() function**. This can help give you a quick overview of a given dataset.
+
+**skimr::skim()** = **package::function()**. This is a syntax tells R to go into that package called "skimr" and choose the function called skim(). So we don't need to use library to call.
+
+```{r}
+skimr::skim(candy)
+```
+
+> Q6. Is there any variable/column that looks to be on a different scale to the majority of the other columns in the dataset?
+
+`winpercent` is on a different scale (0–100), while the other variables range from 0 to 1.
+
+> Q7. What do you think a zero and one represent for the candy$chocolate column?
+
+One means this type of candy contains chocolate, and Zero means it doesn't contain chocolates.
+
+```{r}
+candy$chocolate
+```
+
+## 3. Exploratory analysis
+
+Let's do a plot to explore our data.
+
+> Q8. Plot a histogram of winpercent values using both base R and ggplot2.
+
+Use BaseR function `hist()`
+
+```{r}
+hist(candy$winpercent)
+```
+
+Use `ggplot` function:
+Note that `warning=FALSE` will turn off the warning messages.
+
+```{r, warning=FALSE}
+library(ggplot2)
+ggplot(candy) +
+  aes(winpercent)+
+  geom_histogram(binwidth = 8)
+```
+
+> Q9. Is the distribution of winpercent values symmetrical?
+
+No it doesn't look symmetrical.
+
+> Q10. Is the center of the distribution above or below 50%?
+
+If we use summary to take a look at both `median` and `mean`. It looks like that `mean` is slightly above 50% and `median` is slightly below 50%. We know that this plot is asymmetrical. So `median` is a better metric when we are looking at the center of the distribution.
+
+So the anwer is, the center of the distribution is below 50%.
+
+```{r}
+summary(candy$winpercent)
+```
+
+
+> Q11. On average is chocolate candy higher or lower ranked than fruit candy?
+
+This question is asking: are chocolate candies generally more popular than fruity candies? So we look at the `mean` of the `winpercent` of these two groups.
+
+*Hint: the `chocolate`, `fruity`, `nougat` etc. columns indicate if a given candy has this feature (i.e. one if it has nougat, zero if it does not etc.). We can turn these into logical (a.k.a. TRUE/FALSE) values with the `as.logical()` function. We can then use this logical vector to access the corresponding candy rows (those with TRUE values). For example to get the `winpercent` values for all nougat containing candy we can use the code: `candy$winpercent[as.logical(candy$nougat)]`.*
+
+So we can see that chocolate candy on average ranked higher than fruit candy.
+
+```{r}
+# Chocolate candies
+chocolate <- candy$winpercent[as.logical(candy$chocolate)]
+
+# Fruity candies
+fruity <- candy$winpercent[as.logical(candy$fruity)]
+
+mean(chocolate)
+mean(fruity)
+```
+
+> Q12. Is this difference statistically significant?
+
+Yes, this different is statistically significant with a p-value of 2.871e-08.
+
+```{r}
+t.test(chocolate,fruity)
+```
+
+## 4. Overall Candy Rankings
+
+> Q13. What are the five least liked candy types in this set?
+
+The five least liked candy types: Nik L Nip, Boston Baked Beans, Chiclets, Super Bubble, Jawbusters.
+
+```{r}
+least_like <- candy %>%
+  arrange(winpercent) %>%
+  head(5)
+
+least_like
+```
+
+
+> Q14. What are the top 5 all time favorite candy types out of this set?
+
+The five top liked candy types: Reese's Peanut Butter cup, Reese's Miniatures, Twix, Kit Kat, Snickers.
+
+```{r}
+most_like <- candy %>%
+  arrange(desc(winpercent)) %>%
+  head(5)
+
+most_like
+```
+
+> Q15. Make a first barplot of candy ranking based on winpercent values.
+
+```{r}
+#| fig-width: 10
+#| fig-height: 18
+ggplot(candy) + 
+  aes(winpercent, rownames(candy)) +
+  geom_col() +
+  theme(axis.text.y = element_text(size = 15)) +
+  ylab("")
+```
+
+> Q16. This is quite ugly, use the reorder() function to get the bars sorted by winpercent?
+
+```{r}
+#| fig-width: 10
+#| fig-height: 18
+ggplot(candy) + 
+  aes(winpercent, reorder(rownames(candy),winpercent)) +
+  geom_col() +
+  theme(axis.text.y = element_text(size = 15)) +
+  ylab("")
+```
+
+**Time to add some useful color!**
+Let’s setup a color vector (that signifies candy type) that we can then use for some future plots. We start by making a vector of all black values (one for each candy). Then we overwrite chocolate (for chocolate candy), brown (for candy bars) and red (for fruity candy) values.
+
+```{r}
+# Creates a vector of 85 black colors, one per candy (like a blank vector). rep = repeat. It takes the first argument and repeat the number of times you asked for.
+my_cols=rep("black", nrow(candy)) 
+# Then we overwrite and fill in the color data we want for individual candy to replace the orginal black color.
+my_cols[as.logical(candy$chocolate)] = "chocolate"
+my_cols[as.logical(candy$bar)] = "brown"
+my_cols[as.logical(candy$fruity)] = "red"
+my_cols
+```
+
+Now we can use `fill=my_cols` to assign the colors.
+```{r}
+#| fig-width: 10
+#| fig-height: 18
+ggplot(candy) + 
+  aes(winpercent, reorder(rownames(candy),winpercent)) +
+  geom_col(fill=my_cols) + # We want our fills to be in this argument!
+  ylab("") +
+  theme(axis.text.y = element_text(size = 15))
+```
+
+Another way to set the height and width. You can save this in your directory, and when you render it you have a clean picture.
+```{r}
+ggsave(filename="barplot.png",
+       height=30, width=25, units="cm") #by default it takes the last file
+```
+
+
+> Q17. What is the worst ranked chocolate candy?
+
+The worst ranked chocolate candy is "Sixlets".
+
+> Q18. What is the best ranked fruity candy?
+
+The best ranked fruity candy is "Starburst".
+
+
+## 5. Taking a look at pricepercent
+
+We want to add text labels to easily identify a given candy. There is a regular `geom_label()` that comes with ggplot2. However, as there are quite a few candies in our dataset lots of these labels will be overlapping and hard to read. To help with this we can use the `geom_text_repel()` function from the **ggrepel** package.
+
+*"repel"* part means the label will push each other apart so they don't overlap.
+
+```{r}
+library(ggrepel)
+
+# Make a plot of win vs price
+ggplot(candy) +
+  aes(winpercent, pricepercent, label=rownames(candy)) +
+  geom_point(col=my_cols) + 
+  geom_text_repel(col=my_cols, size=3.3, max.overlaps = 5)
+```
+
+> Q19. Which candy type is the highest ranked in terms of winpercent for the least money - i.e. offers the most bang for your buck?
+
+Reese's Miniatures.
+
+> Q20. What are the top 5 most expensive candy types in the dataset and of these which is the least popular?
+
+Nik L Nip, Nestle Smarties, Ring pop, Hershey's Krackel, Hershey's Milk Chocolate
+
+We can use the base R function:
+```{r}
+ord <- order(candy$pricepercent, decreasing = TRUE)
+head(candy[ord,c(11,12)], n=5 )
+```
+
+Or use the `dplyr` package.
+
+```{r}
+library(dplyr)
+candy |>
+  arrange(-pricepercent) |> 
+  select(pricepercent, winpercent) |> 
+  head(n=5)
+```
+*Optional Part*
+
+> Q21. Make a barplot again with `geom_col()` this time using `pricepercent` and then improve this step by step, first ordering the x-axis by value and finally making a so called “dot chat” or “lollipop” chart by swapping `geom_col()` for `geom_point()` + `geom_segment()`.
+
+```{r}
+#| fig-width: 10
+#| fig-height: 18
+ggplot(candy) +
+  aes(pricepercent, reorder(rownames(candy), pricepercent)) +
+    geom_col()
+```
+
+Some people likes to use Lollipop plots. The end of the bar is the actual value you are actually caring about.
+
+```{r}
+#| fig-width: 10
+#| fig-height: 18
+# Make a lollipop chart of pricepercent
+ggplot(candy) +
+  aes(pricepercent, reorder(rownames(candy), pricepercent)) +
+  geom_segment(aes(yend = reorder(rownames(candy), pricepercent), 
+                   xend = 0), col="gray40") +
+    geom_point()
+```
+
+## 6. Exploring the correlation structure
+
+*Side-note: This matters especially because PCA operates not on raw data but on the relationships between variables. Specifically, it finds the directions that capture the most co-variation in your data.*
+
+The code below calculates the pairwise correlation between all variables and views the results with the **corrplot** package to plot a correlation matrix.
+
+```{r}
+library(corrplot)
+cij <- cor(candy)
+cij
+corrplot(cij)
+```
+
+A few things to notice about this correlation matrix plot.
+
+- First, the diagonal is always perfectly blue (correlation = 1.0) — every variable is perfectly correlated with itself.
+- Second, the matrix is symmetric: the correlation between `chocolate` and `bar` is the same as between `bar` and `chocolate`, so the upper and lower triangles are mirror images. 
+- Most importantly, this matrix is exactly what PCA will decompose mathematically. When we run `prcomp()` on scaled data, it is performing an eigen-decomposition of this correlation matrix — finding the directions (eigen-vectors) that explain the most variance (eigen-values). The loading values you will see shortly are those eigen-vectors, and the proportion of variance explained by each PC corresponds to its eigen-value. The corrplot is therefore not just an exploratory tool, it is the structure that PCA will summarize.
+
+> Q22. Examining this plot what two variables are anti-correlated (i.e. have minus values)?
+
+Chocolate and fruity.
+
+> Q23. Use your corrplot result to make a prediction: which variables do you expect will have the largest contributions (i.e. loadings) to PC1 (i.e., drive the most separation between candies along the first principal component)?
+
+My prediction is that chocolate, fruity, bar, and pricepercent will contribute strongly to PC1 because they show relatively strong correlations with other variables in the dataset.
+
+## 7. Principal Component Analysis
+
+We need to scale because remember that `winpercent` was on a different scale!
+
+```{r}
+pca <- prcomp(candy,scale=TRUE)
+summary(pca)
+```
+Now we make a scorep lot of my PCA results using the `pca$x`.
+
+```{r}
+ggplot(pca$x) +
+  aes(PC1,PC2,labels=row.names(pca$x)) +
+  geom_point(col=my_cols) + # the color vector I set before
+  geom_text_repel(col=my_cols, size=2)
+```
+We can make a much nicer plot by adding extra annotation data (like candy names and winpercent values for example) but it is important to note that ggplot works best when you supply an input data.frame that includes a separate column for each of the aesthetics you would like displayed in your final plot. 
+
+To accomplish this we can make a new data.frame here that contains our PCA results with all the rest of our candy data. We will then use this for making our plots below
+
+```{r}
+# Make a new data-frame with our PCA results and candy data
+my_data <- cbind(candy, pca$x)
+head(my_data)
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 5
+p <- ggplot(my_data) + 
+  aes(x=PC1, y=PC2, 
+      size=winpercent/100,  
+      text=rownames(my_data),
+      label=rownames(my_data)) +
+  geom_point(col=my_cols)
+
+p
+```
+
+> Q24. Complete the code to generate the “Halloween Candy PCA Space Map” above. Be sure to have legable labels along with a plot title and subtitle:
+
+```{r}
+#| fig-width: 8
+#| fig-height: 5
+# max.overlaps allow more overlappings labels
+p + geom_text_repel(size=3.3, col=my_cols, max.overlaps = 7)  + 
+  theme(legend.position = "none") +
+  labs(title="Halloween Candy PCA Space",
+       subtitle="Colored by type: chocolate bar (dark brown), chocolate other (light brown), fruity (red), other (black)",
+       caption="Data from 538"
+       )
+```
+
+If you want to see more candy labels you can change the `max.overlaps` value to allow more overlapping labels or pass the ggplot object `p` to **plotly** like so to generate an interactive plot that you can mouse over to see all the labels.
+
+Now let's make an **"interative plot"!**~
+
+```{r}
+#| fig-width: 8
+#| fig-height: 5
+library(plotly)
+ggplotly(p)
+```
+
+Let's take a look at the PCA loadings.Notice the opposite effects of `chocolate` and `fruity` and the similar effects of `chocolate` and `bar` (i.e. we already know they are correlated).
+
+Using `reorder()` so that variables are sorted by their PC1 loading values.
+
+```{r}
+ggplot(pca$rotation) +
+  aes(PC1, reorder(rownames(pca$rotation),PC1)) +
+  geom_col()
+```
+
+> Q25. Complete the code to generate the loadings plot above. What original variables are picked up strongly by PC1 in the positive direction? Do these make sense to you? Where did you see this relationship highlighted previously?
+
+"fruity", "pluribus", and "hard" have strong positive loadings on PC1. This makes sense because fruity candies are often hard candies. The opposite relationship between fruity and chocolate was also observed in the correlation plot in Q22 before.
+
+> Q26. Based on your exploratory analysis, correlation findings, and PCA results, what combination of characteristics appears to make a “winning” candy? How do these different analyses (visualization, correlation, PCA) support or complement each other in reaching this conclusion?
+
+A winning candy tend to have "chocolate" and are often "bar" candies. They also tend to be relatively expensive. The exploratory analysis shows that chocolate candies have higher average win percentages, the correlation analysis reveals positive relationships between these characteristics and popularity, and PCA identifies patterns that distinguish chocolate candies from fruity candies.
+
+## 8. PCA from Scratch on a mystery dataset
+
+Let's read the mystery dataset.
+
+```{r}
+m <- read.csv("mystery.csv")
+head(m)
+```
+
+Visualize the data as a scatter plot in 3D:
+
+```{r}
+library(scatterplot3d)
+scatterplot3d(m)
+```
+> Q27. Hmm… can you tell what the mystery dataset represents from this 3D plot? Hint: It is something that goes well with chocolate in Barry’s opnion.
+
+I can't really tell what this is at this point.
+
+So we need tp perform PCA to make this clearer.
+
+Recall from our candy analysis that PCA operates on the **covariance** structure of the data. Our first step is therefore to compute the covariance matrix with the `cov()` function:
+
+```{r}
+# Step 1: Compute the covariance matrix
+cij <- cov(m)
+cij
+```
+
+```{r}
+# Step 2: Eigen decomposition of the covariance matrix
+ans <- eigen(cij)
+
+eigenval <- ans$values   # variance captured by each PC
+eigenvec <- ans$vectors  # the new axes (principal components)
+
+# How much variance does each PC capture?
+round(cumsum(eigenval) / sum(eigenval) * 100, 2)
+```
+
+> Q28. What percentage of the total variance is captured by the first two principal components together? Does this seem like enough to get a meaningful 2D representation of a 3D object?
+
+The first two principal components capture **83.49%** of the total variance. This should be sufficient to produce a meaningful 2D representation of the 3D object, although some information is lost.
+
+As we have a large amount of variance captured in our first few PCs we can get a useful lower dimensional representation (e.g. a 2D representation with a PC1 vs PC2 plot) by “projecting” our original data onto the first two eigenvectors or PCs.
+
+This projection is simply a matrix multiplication — we are asking “where does each data point land (or”score”) when we look at the data from the direction of maximum variance?“:
+
+```{r}
+# Step 3: Project data onto the top 2 eigenvectors
+scores <- as.matrix(m) %*% eigenvec[, 1:2]
+
+# Set some colnames for easier plotting
+colnames(scores) <- c("PC1", "PC2")
+```
+
+```{r}
+ggplot(as.data.frame(scores)) +
+  aes(PC1, PC2) +
+  geom_point()
+```
+
+```{r}
+cumsum(eigenval) / sum(eigenval) * 100
+```
+
+
+> Q29. What is the mystery dataset? Does it make sense that PCA was able to recover a recognizable 2D view from 3D data? What has been “lost” in the reduction from 3D to 2D?
+
+It's a teapot! PCA projects the 3D data into a more recognizable 2D shape by preserving the directions with the greatest variance. The first two PCs retain 83.49% of the variance, while 16.51% is lost along PC3, including some depth information.
+
+Finally, let’s verify our “by-hand” calculation against prcomp() and plot these results with ggplot:
+
+```{r}
+# Verify with prcomp() - note no scaling needed here
+p <- prcomp(m)
+summary(p)
+```
+
+```{r}
+ggplot(p$x) +
+  aes(PC1, PC2) +
+  geom_point(size=2, col="steelblue", alpha=0.5) +
+  labs(title="Mystery dataset: PCA projection",
+       subtitle="3D structure recovered in 2D") +
+  theme_bw()
+```
+
+> Q30. Do the results from prcomp() match your manual eigen decomposition? The scores may differ in sign (direction) — this is normal and does not affect interpretation. Why do you think this is?
+
+Yes, both methods produce the same variance explained by each PC. The scores may differ in sign because eigenvectors can point in opposite directions without changing the PCA results. Also, `prcomp()` centers the data, while our manual projection did not, which can shift the scores.
+
+```{r}
+plot <- prcomp(m)
+
+summary(plot)
+eigenval
+plot$sdev^2
+```
+## 9. Summary
+
+```{r}
+losers = candy[which(candy$winpercent < 50),]
+winners = candy[which(candy$winpercent >= 50),]
+
+mean(winners$pricepercent)
+mean(losers$pricepercent)
+
+t.test(winners$pricepercent, losers$pricepercent)
+```
+
+> Q31. Are popular candies more expensive? In other words: is price significantly different between “winners” and “losers”? List both average values and a P-value along with your answer.
+
+Yes, popular candies tend to be more expensive. The difference is statistically significant (p = 0.0006068).
+
+```{r}
+mean(winners$sugarpercent)
+mean(losers$sugarpercent)
+
+t.test(winners$sugarpercent, losers$sugarpercent)
+```
+
+> Q32. Are candies with more sugar more likely to be popular? What is your interpretation of the means and P-value in this case?
+
+Popular candies tend to have higher sugar content rankings, but the difference is not statistically significant (p > 0.05).
+

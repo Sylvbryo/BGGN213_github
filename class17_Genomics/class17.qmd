@@ -1,0 +1,64 @@
+---
+title: "class17_Genomics"
+author: "Sylvia Chen"
+format: html
+---
+
+This quarto document is to help answer Lab 17 questions.
+
+
+# Section 1. Proportion of G/G in a population
+
+> Q5. What proportion of the Mexican Ancestry in Los Angeles sample population (MXL) are
+homozygous for the asthma associated SNP (G|G)?
+
+Downloaded a CSV file from Ensemble <https://static.ensembl.org/Homo_sapiens/Variation/Sample?db=core;r=17:39655100-40135101;v=rs8067378;vdb=variation;vf=959672880#373531_tablePanel>
+
+Here we read this CSV file.
+
+```{r}
+mxl <- read.csv("373531-SampleGenotypes-Homo_sapiens_Variation_Sample_rs8067378.csv")
+head(mxl)
+```
+
+```{r}
+table(mxl$Genotype..forward.strand.)
+```
+
+```{r}
+table(mxl$Genotype..forward.strand.) / nrow(mxl) * 100
+```
+
+
+> Q6. Back on the ENSEMBLE page, use the “search for a sample” field above to find the particular sample HG00109. This is a male from the GBR population group. What is the genotype for this sample?
+
+Now let's look at a different population. Lab work asked for GBR.
+
+```{r}
+gbr <- read.csv("373522-SampleGenotypes-Homo_sapiens_Variation_Sample_rs8067378.csv")
+head(gbr)
+```
+
+Now to answer Q6, find the genotype of sample "HG00109" from a male.
+
+```{r}
+x <- gbr$Sample..Male.Female.Unknown. == "HG00109 (M)"
+gbr[x,"Genotype..forward.strand."]
+```
+
+Just like for MKL, let's find portion of G|G in this population.
+
+```{r}
+round(table(gbr$Genotype..forward.strand.) / nrow(gbr) * 100, 2)
+```
+
+This variant that is associated with childhood asthma is more frequent in the GBR population than the MKL population.
+
+Let's now dig into this further.
+
+Section population analysis is a considered HW, so it's in a separate quarto file named "HW17". See ya!
+
+
+
+
+
