@@ -32,7 +32,7 @@ aa <- get.seq(id)
 aa
 ```
 
-```{r, eval=FASE}
+```{r, eval=FALSE}
 # eva = False means this code chunk won't run
 # Blast or hmmer search 
 b <- blast.pdb(aa)
